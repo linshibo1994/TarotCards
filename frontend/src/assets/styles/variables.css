@@ -1,0 +1,191 @@
+/**
+ * TarotCards 全局 CSS 变量
+ * 与 Tailwind CSS 配合使用，提供设计系统的基础变量
+ * 版本: 2.0.0
+ * 更新日期: 2025-12-15
+ */
+
+:root {
+  /* ==================== 核心品牌色 - 神秘紫 ==================== */
+  --mystical-dark: #1a0a2e;      /* 深邃紫黑 - 主背景 */
+  --mystical-purple: #2d1b4e;    /* 暗紫色 - 卡片背景 */
+  --mystical-violet: #4a2c7a;    /* 中紫色 - 悬停/激活态 */
+
+  /* ==================== 强调色 - 金色系 ==================== */
+  --gold-primary: #d4af37;       /* 主金色 - CTA按钮、重要元素 */
+  --gold-light: #f4e4bc;         /* 浅金色 - 文字高亮、边框 */
+  --gold-dark: #b8860b;          /* 暗金色 - 渐变终点 */
+
+  /* ==================== 辅助色 ==================== */
+  --accent-teal: #70c1b3;        /* 青绿色 - 辅助点缀 */
+  --accent-rose: #c77dff;        /* 玫瑰紫 - 魔法粒子 */
+  --accent-blue: #4a90d9;        /* 星空蓝 - 背景星星 */
+
+  /* ==================== 文字色 ==================== */
+  --text-primary: #ffffff;       /* 主要文字 */
+  --text-secondary: #b8b8c0;     /* 次要文字 */
+  --text-tertiary: #6b6b78;      /* 辅助文字 */
+
+  /* ==================== 渐变效果 ==================== */
+  /* 主背景渐变 - 星空效果 */
+  --gradient-background: radial-gradient(
+    ellipse at center,
+    var(--mystical-purple) 0%,
+    var(--mystical-dark) 70%,
+    #0a0014 100%
+  );
+
+  /* 金色按钮渐变 */
+  --gradient-gold: linear-gradient(
+    135deg,
+    var(--gold-primary) 0%,
+    var(--gold-light) 50%,
+    var(--gold-primary) 100%
+  );
+
+  /* 卡片背面渐变 */
+  --gradient-card-back: linear-gradient(
+    135deg,
+    var(--mystical-purple) 0%,
+    var(--mystical-dark) 100%
+  );
+
+  /* ==================== 发光效果 ==================== */
+  --glow-gold: 0 0 20px rgba(212, 175, 55, 0.5),
+               0 0 40px rgba(212, 175, 55, 0.3),
+               0 0 60px rgba(212, 175, 55, 0.2);
+
+  --glow-purple: 0 0 20px rgba(199, 125, 255, 0.5),
+                 0 0 40px rgba(199, 125, 255, 0.3);
+
+  /* ==================== 字体家族 ==================== */
+  /* 标题字体 - 优雅衬线 */
+  --font-title: 'Cinzel', 'Noto Serif SC', 'STSong', serif;
+
+  /* 正文字体 - 现代无衬线 */
+  --font-body: 'Inter', 'Noto Sans SC', 'PingFang SC', sans-serif;
+
+  /* 装饰字体 - 神秘风格 */
+  --font-mystical: 'Marcellus', 'Noto Serif SC', serif;
+
+  /* 等宽字体 - 数字/代码 */
+  --font-mono: 'JetBrains Mono', 'Noto Sans SC', monospace;
+
+  /* ==================== 动画时长 ==================== */
+  --duration-fast: 150ms;        /* 微交互 */
+  --duration-normal: 300ms;      /* 标准过渡 */
+  --duration-slow: 500ms;        /* 重要状态变化 */
+  --duration-card: 800ms;        /* 卡牌翻转 */
+  --duration-shuffle: 2500ms;    /* 洗牌动画 */
+
+  /* ==================== 缓动函数 ==================== */
+  /* 标准缓动 */
+  --ease-out: cubic-bezier(0.33, 1, 0.68, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* 弹性缓动 */
+  --ease-bounce: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  --ease-elastic: cubic-bezier(0.68, -0.55, 0.265, 1.55);
+
+  /* 神秘缓动 - 用于卡牌动画 */
+  --ease-mystical: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* ==================== 间距系统 (8px 基础单位) ==================== */
+  --space-1: 4px;                /* 0.25rem - 紧凑间距 */
+  --space-2: 8px;                /* 0.5rem - 小间距 */
+  --space-3: 12px;               /* 0.75rem - 默认间距 */
+  --space-4: 16px;               /* 1rem - 常用间距 */
+  --space-5: 24px;               /* 1.5rem - 中等间距 */
+  --space-6: 32px;               /* 2rem - 大间距 */
+  --space-8: 48px;               /* 3rem - 区块间距 */
+  --space-10: 64px;              /* 4rem - 页面间距 */
+  --space-12: 96px;              /* 6rem - 大区块间距 */
+
+  /* ==================== 布局容器 ==================== */
+  --container-sm: 640px;         /* 小容器 */
+  --container-md: 768px;         /* 中容器 */
+  --container-lg: 1024px;        /* 大容器 */
+  --container-xl: 1280px;        /* 超大容器 */
+  --container-2xl: 1536px;       /* 全宽容器 */
+
+  /* 页面内边距 */
+  --page-padding-mobile: 16px;
+  --page-padding-tablet: 24px;
+  --page-padding-desktop: 48px;
+
+  /* ==================== 卡牌尺寸 ==================== */
+  --card-xs-width: 60px;
+  --card-xs-height: 98px;
+  --card-xs-radius: 6px;
+
+  --card-sm-width: 80px;
+  --card-sm-height: 130px;
+  --card-sm-radius: 8px;
+
+  --card-md-width: 128px;
+  --card-md-height: 208px;
+  --card-md-radius: 12px;
+
+  --card-lg-width: 160px;
+  --card-lg-height: 260px;
+  --card-lg-radius: 14px;
+
+  --card-xl-width: 200px;
+  --card-xl-height: 326px;
+  --card-xl-radius: 16px;
+
+  /* ==================== 图标尺寸 ==================== */
+  --icon-xs: 16px;
+  --icon-sm: 20px;
+  --icon-md: 24px;
+  --icon-lg: 32px;
+  --icon-xl: 48px;
+
+  /* ==================== 断点系统 ==================== */
+  --breakpoint-sm: 640px;        /* 大手机 */
+  --breakpoint-md: 768px;        /* 平板竖屏 */
+  --breakpoint-lg: 1024px;       /* 平板横屏 */
+  --breakpoint-xl: 1280px;       /* 小桌面 */
+  --breakpoint-2xl: 1536px;      /* 大桌面 */
+
+  /* ==================== 功能色 ==================== */
+  --success: #4caf50;            /* 成功状态 */
+  --warning: #ff9800;            /* 警告状态 */
+  --error: #f44336;              /* 错误状态 */
+  --info: #2196f3;               /* 信息状态 */
+
+  /* ==================== Z-index 层级 ==================== */
+  --z-base: 1;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-fixed: 300;
+  --z-modal-backdrop: 400;
+  --z-modal: 500;
+  --z-popover: 600;
+  --z-tooltip: 700;
+  --z-notification: 800;
+  --z-maximum: 999;
+}
+
+/* ==================== 减少动画偏好支持 ==================== */
+/* 尊重用户的系统偏好设置，提供无障碍体验 */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-normal: 0ms;
+    --duration-slow: 0ms;
+    --duration-card: 0ms;
+    --duration-shuffle: 0ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ==================== 暗色模式 (默认且唯一主题) ==================== */
+/* 网站默认为暗色主题，不提供亮色模式切换，以保持神秘氛围的一致性 */

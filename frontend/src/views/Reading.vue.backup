@@ -1,0 +1,366 @@
+<template>
+  <div class="min-h-screen relative flex flex-col bg-mystical-dark overflow-hidden">
+    <StarBackground />
+    <Header />
+
+    <main class="flex-grow container mx-auto px-4 py-20 z-10 flex flex-col items-center justify-center relative">
+      
+      <!-- Phase 1: Intro / Instructions -->
+      <div v-if="phase === 'intro'" class="text-center max-w-2xl animate-fade-in">
+        <h2 class="text-3xl font-title text-gold-light mb-6">准备开始</h2>
+        <p class="text-text-secondary text-lg mb-8">
+          请找一个安静的地方，放松身心。<br>
+          在心中默念你的问题："<span class="text-gold-primary">{{ question || '我的指引是什么？' }}</span>"
+        </p>
+        <button 
+          @click="startShuffle"
+          class="px-8 py-3 bg-gold-primary text-mystical-dark font-bold rounded hover:bg-gold-light transition-colors shadow-glow-gold"
+        >
+          我准备好了
+        </button>
+      </div>
+
+      <!-- Phase 2: Shuffling -->
+      <div v-else-if="phase === 'shuffle'" class="w-full flex justify-center">
+        <ShuffleAnimation @complete="onShuffleComplete" />
+      </div>
+
+      <!-- Phase 3: Draw Cards -->
+      <div v-else-if="phase === 'draw'" class="w-full flex flex-col items-center">
+        <h3 class="text-xl text-gold-light mb-8 animate-pulse">
+          请抽取 {{ spread?.cardCount }} 张牌 ({{ drawnCardIndices.length }}/{{ spread?.cardCount }})
+        </h3>
+        <p v-if="isPreparing" class="text-text-secondary mb-4">正在准备牌阵，请稍候...</p>
+
+        <!-- Deck Area - 使用新的 CardDeck 组件 -->
+        <CardDeck
+          :cardCount="78"
+          :maxSelectable="spread?.cardCount || 3"
+          :selectedCards="drawnCardIndices"
+          :isSpread="true"
+          @select="handleCardSelect"
+          @unselect="handleCardUnselect"
+        />
+
+        <!-- Selected Cards Preview (Mini) -->
+        <div class="mt-12 flex gap-4 h-32">
+          <div
+            v-for="(_, idx) in selectedCards"
+            :key="idx"
+            class="w-20 h-32 rounded border border-gold-dark bg-mystical-purple opacity-80"
+          ></div>
+           <div
+            v-for="n in (spread!.cardCount - selectedCards.length)"
+            :key="`placeholder-${n}`"
+            class="w-20 h-32 rounded border border-white/10 bg-white/5 border-dashed"
+          ></div>
+        </div>
+      </div>
+
+      <!-- Phase 4: Reveal & Interpret -->
+      <div v-else-if="phase === 'reveal'" class="w-full h-full flex flex-col items-center">
+        <h3 class="text-xl text-gold-light mb-4">翻开你的命运</h3>
+
+        <SpreadLayout
+          :spread-type="getSpreadType()"
+          :cards="formattedCards"
+          :revealed-positions="revealedIndices"
+          :positions-data="spread?.positions?.map(pos => ({ meaning: pos.name, description: pos.description }))"
+          @reveal="revealCard"
+        />
+
+        <div class="mt-8 flex gap-4">
+           <button 
+            v-if="allRevealed"
+            @click="getInterpretation"
+            class="px-8 py-3 bg-gold-primary text-mystical-dark font-bold rounded hover:bg-gold-light transition-colors shadow-glow-gold animate-bounce"
+          >
+            获取 AI 解读
+          </button>
+        </div>
+      </div>
+
+       <!-- Phase 5: Loading AI -->
+       <div v-else-if="phase === 'interpreting'" class="text-center">
+          <div class="w-16 h-16 border-4 border-gold-primary border-t-transparent rounded-full animate-spin mx-auto mb-6"></div>
+          <h3 class="text-xl text-gold-light animate-pulse">AI 正在连接宇宙意识...</h3>
+          <p class="text-text-secondary mt-2">正在分析牌阵能量与象征意义</p>
+       </div>
+
+    </main>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, onMounted } from 'vue';
+import { useRouter } from 'vue-router';
+import { useTarotStore } from '../stores/tarot';
+import { storeToRefs } from 'pinia';
+import { tarotApi } from '../api/tarot'; // Import API
+import StarBackground from '../components/common/StarBackground.vue';
+import Header from '../components/layout/Header.vue';
+import ShuffleAnimation from '../components/tarot/ShuffleAnimation.vue';
+import CardDeck from '../components/tarot/CardDeck.vue';
+import SpreadLayout from '../components/tarot/SpreadLayout.vue';
+import type { BackendReading, BackendDrawnCard } from '../api/tarot';
+
+const router = useRouter();
+const store = useTarotStore();
+const { currentPhase: phase, selectedSpread: spread, question, selectedCards } = storeToRefs(store);
+
+const revealedIndices = ref<number[]>([]);
+const backendReading = ref<BackendReading | null>(null);
+const backendCards = ref<BackendDrawnCard[]>([]);
+const isPreparing = ref(false);
+const interpretationContent = ref('');
+// 已抽取的牌的索引数组(0-77)
+const drawnCardIndices = ref<number[]>([]);
+
+// 将 spread.id / apiName 映射到 SpreadLayout 的 spreadType
+const spreadTypeMap: Record<string, 'single' | 'three_card' | 'celtic_cross'> = {
+  'single': 'single',
+  'three': 'three_card',
+  'three_card': 'three_card',
+  'holy_trinity': 'three_card',
+  'celtic': 'celtic_cross',
+  'celtic_cross': 'celtic_cross'
+};
+
+// 获取牌阵类型，优先使用 apiName，然后是 id
+const getSpreadType = (): 'single' | 'three_card' | 'celtic_cross' => {
+  if (!spread.value) return 'single';
+  const key = spread.value.apiName || spread.value.id || 'single';
+  return spreadTypeMap[key] || 'single';
+};
+
+// 将 selectedCards 转换为 SpreadLayout 期望的 CardData 格式
+const formattedCards = computed(() => {
+  return selectedCards.value.map(card => ({
+    card: {
+      id: card.id,
+      name: card.name,
+      nameEn: card.nameEn,
+      image: card.image
+    },
+    is_reversed: card.isReversed || false
+  }));
+});
+
+const allRevealed = computed(() => {
+  return spread.value && revealedIndices.value.length === spread.value.cardCount;
+});
+
+// Lifecycle Check
+onMounted(() => {
+  if (!spread.value) {
+    router.push('/select');
+  }
+});
+
+async function startShuffle() {
+  if (!spread.value) return;
+  store.startReading();
+  isPreparing.value = true;
+
+  // 如果没有 apiId 或 apiName，使用 id 来猜测
+  const spreadId = spread.value.apiId || guessSpreadId(spread.value.apiName || spread.value.id);
+
+  try {
+    const res = await tarotApi.getInterpretation({
+      spreadId,
+      question: question.value
+    });
+    backendReading.value = res.reading;
+    interpretationContent.value = res.content;
+    backendCards.value = [...(res.reading.cards || [])].sort((a, b) => a.position - b.position);
+    store.setReadingId(res.id);
+  } catch (error) {
+    console.error('创建占卜失败', error);
+    // 本地降级：使用占位卡牌，避免页面卡死
+    const fallbackCount = spread.value.cardCount || 3;
+    backendCards.value = Array.from({ length: fallbackCount }, (_, idx) => ({
+      position: idx + 1,
+      position_meaning: spread.value?.positions[idx]?.name || `位置${idx + 1}`,
+      card: {
+        id: idx,
+        code: `mock_${idx}`,
+        name_cn: '神秘之牌',
+        name_en: 'Mystic Card',
+        arcana_type: 'major',
+        number: idx,
+        image_url: ''
+      },
+      is_reversed: false
+    }));
+    backendReading.value = {
+      id: `mock-${Date.now()}`,
+      spread: { id: spread.value.apiId || 0, name: spread.value.apiName || spread.value.id, display_name: spread.value.name, card_count: fallbackCount, positions: [] },
+      question: question.value,
+      cards: backendCards.value,
+      interpretation: undefined,
+      created_at: new Date().toISOString()
+    };
+    interpretationContent.value = '解读服务暂不可用，已生成占位结果。';
+  } finally {
+    isPreparing.value = false;
+    // API 调用完成，标记数据已准备好
+    // 等待洗牌动画完成后才会切换到 draw 阶段
+  }
+}
+
+// 洗牌动画完成回调
+function onShuffleComplete() {
+  // 如果数据还没准备好，等待一下
+  if (isPreparing.value) {
+    const checkReady = setInterval(() => {
+      if (!isPreparing.value) {
+        clearInterval(checkReady);
+        store.setPhase('draw');
+      }
+    }, 100);
+  } else {
+    store.setPhase('draw');
+  }
+}
+
+// 处理卡牌选择事件
+function handleCardSelect(cardIndex: number) {
+  if (!spread.value) return;
+  if (!backendCards.value.length) return;
+
+  // 将卡牌索引添加到已选列表
+  drawnCardIndices.value.push(cardIndex);
+
+  // 从后端数据中获取对应的卡牌信息
+  const nextIndex = selectedCards.value.length;
+  if (nextIndex >= backendCards.value.length) return;
+
+  const backendCard = backendCards.value[nextIndex];
+  const cardInfo = backendCard.card;
+
+  // 智能处理图片路径
+  const getCardImage = () => {
+    if (cardInfo.image_url) return cardInfo.image_url;
+    // 根据卡牌 code 或 id 生成本地图片路径
+    if (cardInfo.code) {
+      // 假设 code 格式为 major_00, wands_01 等
+      return `/images/cards/${cardInfo.code}.jpg`;
+    }
+    // fallback 到默认图片
+    return '/images/cards/major_00.jpg';
+  };
+
+  store.selectCard({
+    id: cardInfo.id,
+    name: cardInfo.name_cn,
+    nameEn: cardInfo.name_en,
+    image: getCardImage(),
+    isReversed: backendCard.is_reversed,
+    positionMeaning: backendCard.position_meaning
+  });
+
+  // 如果已经选够了,切换到翻牌阶段
+  if (selectedCards.value.length >= (spread.value.cardCount || backendCards.value.length)) {
+    setTimeout(() => {
+      store.setPhase('reveal');
+    }, 500);
+  }
+}
+
+// 处理取消选择事件
+function handleCardUnselect(cardIndex: number) {
+  // 从已选列表中移除该索引
+  const idx = drawnCardIndices.value.indexOf(cardIndex);
+  if (idx > -1) {
+    drawnCardIndices.value.splice(idx, 1);
+    // 同时从 store 中移除对应的卡牌
+    // 注意: 这里假设移除最后一张,实际应该根据索引映射
+    // 简单实现: 只允许取消最后选择的牌
+    if (idx === drawnCardIndices.value.length) {
+      store.unselectLastCard();
+    }
+  }
+}
+
+function drawCard() {
+  if (!spread.value) return;
+  if (!backendCards.value.length) return;
+
+  const nextIndex = selectedCards.value.length;
+  if (nextIndex >= backendCards.value.length) return;
+
+  const backendCard = backendCards.value[nextIndex];
+  const cardInfo = backendCard.card;
+
+  // 智能处理图片路径
+  const getCardImage = () => {
+    if (cardInfo.image_url) return cardInfo.image_url;
+    // 根据卡牌 code 或 id 生成本地图片路径
+    if (cardInfo.code) {
+      // 假设 code 格式为 major_00, wands_01 等
+      return `/images/cards/${cardInfo.code}.jpg`;
+    }
+    // fallback 到默认图片
+    return '/images/cards/major_00.jpg';
+  };
+
+  store.selectCard({
+    id: cardInfo.id,
+    name: cardInfo.name_cn,
+    nameEn: cardInfo.name_en,
+    image: getCardImage(),
+    isReversed: backendCard.is_reversed,
+    positionMeaning: backendCard.position_meaning
+  });
+
+  if (selectedCards.value.length >= (spread.value.cardCount || backendCards.value.length)) {
+    setTimeout(() => {
+      store.setPhase('reveal');
+    }, 500);
+  }
+}
+
+function revealCard(index: number) {
+  if (!revealedIndices.value.includes(index)) {
+    revealedIndices.value.push(index);
+  }
+}
+
+function guessSpreadId(name: string): number {
+  if (name === 'single') return 1;
+  if (name === 'three_card' || name === 'three') return 2;
+  return 3; // 凯尔特十字默认
+}
+
+function buildInterpretationDetail(reading: BackendReading | null) {
+  if (!reading) return undefined;
+  return reading.interpretation;
+}
+
+async function getInterpretation() {
+  if (!spread.value || !backendReading.value) return;
+  store.setPhase('interpreting');
+
+  try {
+    const result = {
+      id: backendReading.value.id,
+      date: new Date(backendReading.value.created_at),
+      spreadId: spread.value.id,
+      question: backendReading.value.question || question.value,
+      cards: selectedCards.value,
+      aiInterpretation: interpretationContent.value,
+      interpretationDetail: buildInterpretationDetail(backendReading.value)
+    };
+    store.setResult(result);
+    router.push('/result');
+  } catch (error) {
+    console.error('Failed to render interpretation:', error);
+    store.setPhase('reveal'); // 回到翻牌阶段
+  }
+}
+</script>
+
+<style scoped>
+.animate-fade-in { animation: fadeIn 1s ease-out; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+</style>

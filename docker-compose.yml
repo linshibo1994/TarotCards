@@ -1,0 +1,99 @@
+services:
+  # PostgreSQL 数据库
+  postgres:
+    image: postgres:16-alpine
+    container_name: tarot-postgres
+    restart: unless-stopped
+    env_file:
+      - .config
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tarot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tarot123}
+      POSTGRES_DB: ${POSTGRES_DB:-tarot}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - tarot-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tarot}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis 缓存
+  redis:
+    image: redis:7-alpine
+    container_name: tarot-redis
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    networks:
+      - tarot-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # FastAPI 后端
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: tarot-backend
+    restart: unless-stopped
+    ports:
+      - "7100:7100"
+    env_file:
+      - .config
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-tarot}:${POSTGRES_PASSWORD:-tarot123}@postgres:5432/${POSTGRES_DB:-tarot}
+      - REDIS_URL=redis://redis:6379/0
+      - AI_PROVIDER=${AI_PROVIDER:-openai}
+      - AI_MODEL=${AI_MODEL:-gpt-4}
+      - AI_API_KEY=${AI_API_KEY}
+      - AI_BASE_URL=${AI_BASE_URL:-}
+      - AI_MAX_TOKENS=${AI_MAX_TOKENS:-2000}
+      - AI_TEMPERATURE=${AI_TEMPERATURE:-0.7}
+      - DEBUG=${DEBUG:-false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - tarot-network
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:7100/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Vue 前端
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - VITE_API_BASE_URL=http://localhost:7100/api/v1
+    container_name: tarot-frontend
+    restart: unless-stopped
+    ports:
+      - "3100:3100"
+    depends_on:
+      - backend
+    networks:
+      - tarot-network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3100/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+networks:
+  tarot-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
